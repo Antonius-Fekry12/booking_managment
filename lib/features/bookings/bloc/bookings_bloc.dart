@@ -186,6 +186,14 @@ class BookingsState extends Equatable {
         case 'price':
           cmp = a.totalAmount.compareTo(b.totalAmount);
           break;
+        case 'remaining':
+          cmp = a.remainingAmount.compareTo(b.remainingAmount);
+          break;
+        case 'deposit':
+          final depA = a.totalAmount - a.remainingAmount;
+          final depB = b.totalAmount - b.remainingAmount;
+          cmp = depA.compareTo(depB);
+          break;
         default:
           cmp = a.bookingDate.compareTo(b.bookingDate);
       }

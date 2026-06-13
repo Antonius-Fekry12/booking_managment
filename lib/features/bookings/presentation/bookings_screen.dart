@@ -217,6 +217,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
                 Expanded(flex: 2, child: _SortableTableHeader('تاريخ المناسبة', 'date', state)),
                 Expanded(flex: 2, child: _SortableTableHeader('نوع المناسبة', 'eventType', state)),
                 Expanded(flex: 2, child: _SortableTableHeader('الإجمالي', 'price', state)),
+                Expanded(flex: 2, child: _SortableTableHeader('العربون', 'deposit', state)),
                 Expanded(flex: 2, child: _SortableTableHeader('المتبقي', 'remaining', state)),
                 Expanded(flex: 2, child: _SortableTableHeader('الحالة', 'status', state)),
                 const SizedBox(width: 60),
@@ -438,6 +439,18 @@ class _BookingTableRow extends StatelessWidget {
                     fontFamily: 'Cairo',
                     fontSize: 14,
                     fontWeight: FontWeight.w700),
+              ),
+            ),
+            Expanded(
+              flex: 2,
+              child: Text(
+                '${(booking.totalAmount - booking.remainingAmount).toStringAsFixed(0)} ج.م',
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontSize: 14,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
               ),
             ),
             Expanded(

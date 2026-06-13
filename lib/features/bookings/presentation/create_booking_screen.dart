@@ -46,9 +46,13 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
   Booking? _existingBooking;
   Customer? _existingCustomer;
   bool _prefilled = false; // guard against double-init
+  // In edit mode: the real paid amount is always the sum of payments from DB
+  // (not the editable field) so that manual payments are never overwritten.
+  double _realPaidAmount = 0;
 
   double get _remaining {
     final total = double.tryParse(_totalCtrl.text) ?? 0;
+    if (_isEditMode) return total - _realPaidAmount;
     final paid = double.tryParse(_paidCtrl.text) ?? 0;
     return total - paid;
   }
@@ -73,10 +77,16 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
       final customer = await db.getCustomerById(booking.customerId);
       final services = await db.getServicesForBooking(widget.editBookingId!);
 
+      // Always recalculate paidAmount from the actual payments table
+      // so that payments added via the detail screen are never lost.
+      final payments = await db.getPaymentsForBooking(widget.editBookingId!);
+      final realPaid = payments.fold<double>(0, (sum, p) => sum + p.amount);
+
       if (!mounted) return;
       setState(() {
         _existingBooking = booking;
         _existingCustomer = customer;
+        _realPaidAmount = realPaid;
 
         // Prefill controllers
         _nameCtrl.text = customer?.name ?? '';
@@ -85,7 +95,8 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
         _venueCtrl.text = booking.venue ?? '';
         _staffCtrl.text = booking.staff ?? '';
         _totalCtrl.text = booking.totalAmount.toStringAsFixed(0);
-        _paidCtrl.text = booking.paidAmount.toStringAsFixed(0);
+        // Show the real paid amount (read-only in edit mode)
+        _paidCtrl.text = realPaid.toStringAsFixed(0);
         _notesCtrl.text = booking.notes ?? '';
         _timeCtrl.text = booking.timeStart ?? '';
         _selectedDate = booking.bookingDate;
@@ -195,6 +206,8 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
           );
         }
 
+        // In edit mode, always use _realPaidAmount (summed from DB payments)
+        // so we never overwrite payments that were added via the detail screen.
         final updatedBooking = BookingsTableCompanion(
           id: Value(_existingBooking!.id),
           bookingNumber: Value(_existingBooking!.bookingNumber),
@@ -211,8 +224,8 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
               ? null
               : _timeCtrl.text.trim()),
           totalAmount: Value(total),
-          paidAmount: Value(paid),
-          remainingAmount: Value(total - paid),
+          paidAmount: Value(_realPaidAmount),
+          remainingAmount: Value((total - _realPaidAmount).clamp(0, double.infinity)),
           status: Value(_status),
           notes: Value(_notesCtrl.text.trim().isEmpty
               ? null
@@ -912,22 +925,65 @@ class _CreateBookingScreenState extends State<CreateBookingScreen> {
                       ),
                       const SizedBox(width: 16),
                       Expanded(
-                        child: _FinancialField(
-                          label: 'المبلغ المدفوع',
-                          controller: _paidCtrl,
-                          onChanged: (_) => setState(() {}),
-                          validator: (v) {
-                            if (v == null || v.trim().isEmpty) return null;
-                            final val = double.tryParse(v.trim());
-                            if (val == null) return 'يجب إدخال أرقام فقط';
-                            if (val < 0) return 'يجب أن يكون المبلغ أكبر من أو يساوي صفر';
-                            final total = double.tryParse(_totalCtrl.text.trim()) ?? 0;
-                            if (val > total) {
-                              return 'المبلغ المدفوع لا يمكن أن يكون أكبر من السعر الإجمالي';
-                            }
-                            return null;
-                          },
-                        ),
+                        child: _isEditMode
+                            // In edit mode the paid amount is read-only — it reflects
+                            // the sum of all payments added via the detail screen.
+                            ? Container(
+                                padding: const EdgeInsets.all(14),
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceVariant,
+                                  borderRadius: BorderRadius.circular(10),
+                                  border: Border.all(color: AppColors.border),
+                                ),
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    const Text(
+                                      'المبلغ المدفوع',
+                                      style: TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 13,
+                                        color: AppColors.textSecondary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 8),
+                                    Text(
+                                      '${_realPaidAmount.toStringAsFixed(0)} ج.م',
+                                      style: const TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'محسوب من الدفعات المسجّلة',
+                                      style: TextStyle(
+                                        fontFamily: 'Cairo',
+                                        fontSize: 10,
+                                        color: AppColors.textTertiary,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              )
+                            : _FinancialField(
+                                label: 'المبلغ المدفوع',
+                                controller: _paidCtrl,
+                                onChanged: (_) => setState(() {}),
+                                validator: (v) {
+                                  if (v == null || v.trim().isEmpty) return null;
+                                  final val = double.tryParse(v.trim());
+                                  if (val == null) return 'يجب إدخال أرقام فقط';
+                                  if (val < 0) return 'يجب أن يكون المبلغ أكبر من أو يساوي صفر';
+                                  final total = double.tryParse(_totalCtrl.text.trim()) ?? 0;
+                                  if (val > total) {
+                                    return 'المبلغ المدفوع لا يمكن أن يكون أكبر من السعر الإجمالي';
+                                  }
+                                  return null;
+                                },
+                              ),
                       ),
                       const SizedBox(width: 16),
                       Expanded(
