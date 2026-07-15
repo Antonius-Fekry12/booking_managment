@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../app/router/app_router.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../database/app_database.dart';
 import '../bloc/bookings_bloc.dart';
@@ -60,13 +61,13 @@ class _BookingsScreenState extends State<BookingsScreen> {
   Widget _buildHeader(BuildContext context) {
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
-          Text('الحجوزات',
+          Text(context.tr('bookings'),
               style: Theme.of(context).textTheme.headlineSmall),
           const Spacer(),
           // Search
@@ -80,8 +81,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             child: Row(
               children: [
-                const Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 10),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
                   child: Icon(Icons.search_rounded,
                       size: 18, color: AppColors.textTertiary),
                 ),
@@ -89,8 +90,8 @@ class _BookingsScreenState extends State<BookingsScreen> {
                   child: TextField(
                     onChanged: (v) =>
                         context.read<BookingsBloc>().add(UpdateSearchQuery(v)),
-                    decoration: const InputDecoration(
-                      hintText: 'بحث في الحجوزات...',
+                    decoration: InputDecoration(
+                      hintText: context.tr('search_bookings'),
                       border: InputBorder.none,
                       enabledBorder: InputBorder.none,
                       focusedBorder: InputBorder.none,
@@ -105,11 +106,17 @@ class _BookingsScreenState extends State<BookingsScreen> {
               ],
             ),
           ),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           ElevatedButton.icon(
-            onPressed: () => context.push(AppRoutes.createBooking),
+            onPressed: () async {
+              final bookingsBloc = context.read<BookingsBloc>();
+              await context.push(AppRoutes.createBooking);
+              if (mounted) {
+                bookingsBloc.add(LoadAllBookings());
+              }
+            },
             icon: const Icon(Icons.add_rounded, size: 18),
-            label: const Text('حجز جديد'),
+            label: Text(context.tr('new_booking')),
           ),
         ],
       ),
@@ -122,40 +129,32 @@ class _BookingsScreenState extends State<BookingsScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
       child: Row(
         children: [
-          const Text('تصفية:',
+          Text(context.tr('filter'),
               style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 13,
                   color: AppColors.textSecondary)),
-          const SizedBox(width: 12),
+          SizedBox(width: 12),
           _FilterChip(
-            label: 'الكل',
+            label: context.tr('all'),
             isSelected: filterStatus == null,
             onTap: () => context.read<BookingsBloc>().add(const UpdateFilterStatus(null)),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           _FilterChip(
-            label: 'مؤكد',
+            label: context.tr('confirmed'),
             isSelected: filterStatus == 'confirmed',
             color: AppColors.success,
             onTap: () => context.read<BookingsBloc>().add(UpdateFilterStatus(
                 filterStatus == 'confirmed' ? null : 'confirmed')),
           ),
-          const SizedBox(width: 8),
+          SizedBox(width: 8),
           _FilterChip(
-            label: 'قيد الانتظار',
+            label: context.tr('pending'),
             isSelected: filterStatus == 'pending',
             color: AppColors.warning,
             onTap: () => context.read<BookingsBloc>().add(UpdateFilterStatus(
                 filterStatus == 'pending' ? null : 'pending')),
-          ),
-          const SizedBox(width: 8),
-          _FilterChip(
-            label: 'ملغي',
-            isSelected: filterStatus == 'cancelled',
-            color: AppColors.danger,
-            onTap: () => context.read<BookingsBloc>().add(UpdateFilterStatus(
-                filterStatus == 'cancelled' ? null : 'cancelled')),
           ),
         ],
       ),
@@ -171,19 +170,25 @@ class _BookingsScreenState extends State<BookingsScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(Icons.event_busy_rounded,
-                size: 64, color: AppColors.textTertiary.withOpacity(0.5)),
-            const SizedBox(height: 16),
+                size: 64, color: AppColors.textTertiary.withValues(alpha: 0.5)),
+            SizedBox(height: 16),
             Text(
-              state.searchQuery.isNotEmpty ? 'لا توجد نتائج مطابقة' : 'لا توجد حجوزات',
-              style: const TextStyle(
+              state.searchQuery.isNotEmpty ? context.tr('no_results') : context.tr('no_bookings'),
+              style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 18,
                   color: AppColors.textSecondary),
             ),
-            const SizedBox(height: 8),
+            SizedBox(height: 8),
             ElevatedButton(
-              onPressed: () => context.push(AppRoutes.createBooking),
-              child: const Text('إنشاء حجز جديد'),
+              onPressed: () async {
+                final bookingsBloc = context.read<BookingsBloc>();
+                await context.push(AppRoutes.createBooking);
+                if (mounted) {
+                  bookingsBloc.add(LoadAllBookings());
+                }
+              },
+              child: Text(context.tr('create_new_booking')),
             ),
           ],
         ),
@@ -202,7 +207,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
           // Table header
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
               color: AppColors.surfaceVariant,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(16),
@@ -212,14 +217,16 @@ class _BookingsScreenState extends State<BookingsScreen> {
             ),
             child: Row(
               children: [
-                Expanded(flex: 3, child: _SortableTableHeader('العميل', 'customerName', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('رقم الحجز', 'bookingNumber', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('تاريخ المناسبة', 'date', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('نوع المناسبة', 'eventType', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('الإجمالي', 'price', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('المتبقي', 'remaining', state)),
-                Expanded(flex: 2, child: _SortableTableHeader('الحالة', 'status', state)),
-                const SizedBox(width: 60),
+                Expanded(flex: 3, child: _SortableTableHeader(context.tr('customer_col'), 'customerName', state)),
+                Expanded(flex: 2, child: _SortableTableHeader(context.tr('booker_col'), 'createdBy', state)),
+                Expanded(flex: 2, child: _SortableTableHeader(context.tr('booking_num_col'), 'bookingNumber', state)),
+                Expanded(flex: 2, child: _SortableTableHeader(context.tr('event_date_col'), 'date', state)),
+                Expanded(flex: 2, child: Center(child: _SortableTableHeader(context.tr('event_type_col'), 'eventType', state))),
+                Expanded(flex: 2, child: Center(child: _SortableTableHeader(context.tr('total_col'), 'price', state))),
+                Expanded(flex: 2, child: Center(child: _SortableTableHeader(context.tr('deposit_col'), 'deposit', state))),
+                Expanded(flex: 2, child: Center(child: _SortableTableHeader(context.tr('remaining_col'), 'remaining', state))),
+                Expanded(flex: 2, child: Center(child: _SortableTableHeader(context.tr('status_col'), 'status', state))),
+                const SizedBox(width: 44),
               ],
             ),
           ),
@@ -227,15 +234,20 @@ class _BookingsScreenState extends State<BookingsScreen> {
             child: ListView.separated(
               itemCount: bookings.length,
               separatorBuilder: (_, __) =>
-                  const Divider(height: 1),
+                  Divider(height: 1),
               itemBuilder: (context, index) {
                 final booking = bookings[index];
                 final customer = state.customers[booking.customerId];
                 return _BookingTableRow(
                   booking: booking,
                   customer: customer,
-                  onTap: () =>
-                      context.push('/bookings/${booking.id}'),
+                  onTap: () async {
+                    final bookingsBloc = context.read<BookingsBloc>();
+                    await context.push('/bookings/${booking.id}');
+                    if (mounted) {
+                      bookingsBloc.add(LoadAllBookings());
+                    }
+                  },
                 );
               },
             ),
@@ -254,7 +266,7 @@ class _BookingsScreenState extends State<BookingsScreen> {
 
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 20),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         border: Border(top: BorderSide(color: AppColors.border)),
         color: AppColors.surface,
         borderRadius: BorderRadius.only(
@@ -266,25 +278,29 @@ class _BookingsScreenState extends State<BookingsScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Text(
-            'عرض ${(currentPage - 1) * state.pageSize + 1} - ${(currentPage * state.pageSize).clamp(0, state.filteredBookings.length)} من أصل ${state.filteredBookings.length}',
-            style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
+            context.tr('show_pages_desc', [
+              ((currentPage - 1) * state.pageSize + 1).toString(),
+              (currentPage * state.pageSize).clamp(0, state.filteredBookings.length).toString(),
+              state.filteredBookings.length.toString()
+            ]),
+            style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
           ),
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.arrow_back_ios_rounded, size: 14),
+                icon: Icon(Icons.arrow_back_ios_rounded, size: 14),
                 onPressed: currentPage > 1
                     ? () => context.read<BookingsBloc>().add(UpdatePage(currentPage - 1))
                     : null,
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               Text(
-                'صفحة $currentPage من $totalPages',
-                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
+                context.tr('page_desc', [currentPage.toString(), totalPages.toString()]),
+                style: TextStyle(fontFamily: 'Cairo', fontSize: 13, fontWeight: FontWeight.bold),
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: 8),
               IconButton(
-                icon: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                icon: Icon(Icons.arrow_forward_ios_rounded, size: 14),
                 onPressed: currentPage < totalPages
                     ? () => context.read<BookingsBloc>().add(UpdatePage(currentPage + 1))
                     : null,
@@ -318,7 +334,7 @@ class _FilterChip extends StatelessWidget {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
         decoration: BoxDecoration(
-          color: isSelected ? c.withOpacity(0.1) : AppColors.surface,
+          color: isSelected ? c.withValues(alpha: 0.1) : AppColors.surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: isSelected ? c : AppColors.border,
@@ -362,6 +378,7 @@ class _BookingTableRow extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         child: Row(
           children: [
+            // العميل
             Expanded(
               flex: 3,
               child: Row(
@@ -393,107 +410,148 @@ class _BookingTableRow extends StatelessWidget {
                 ],
               ),
             ),
+            // الحاجز
+            Expanded(
+              flex: 2,
+              child: Text(
+                booking.createdBy ?? '—',
+                style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    color: AppColors.textSecondary),
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+            // رقم الحجز
             Expanded(
               flex: 2,
               child: Text(
                 booking.bookingNumber,
-                style: const TextStyle(
+                style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 13,
                     color: AppColors.primaryLight),
+                overflow: TextOverflow.ellipsis,
               ),
             ),
+            // تاريخ المناسبة
             Expanded(
               flex: 2,
               child: Text(
                 AppFormatters.formatDateShort(booking.bookingDate),
-                style: const TextStyle(
-                    fontFamily: 'Cairo', fontSize: 13),
+                style: const TextStyle(fontFamily: 'Cairo', fontSize: 13),
               ),
             ),
+            // نوع المناسبة
             Expanded(
               flex: 2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: AppColors.primaryLighter,
-                  borderRadius: BorderRadius.circular(12),
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryLighter,
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Text(
+                    AppConstants.getEventLabel(booking.eventType),
+                    style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontSize: 12,
+                        color: AppColors.primary),
+                    textAlign: TextAlign.center,
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ),
+              ),
+            ),
+            // الإجمالي
+            Expanded(
+              flex: 2,
+              child: Center(
                 child: Text(
-                  AppConstants.getEventLabel(booking.eventType),
+                  AppFormatters.formatCurrency(booking.totalAmount),
                   style: const TextStyle(
                       fontFamily: 'Cairo',
-                      fontSize: 12,
-                      color: AppColors.primary),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700),
                   textAlign: TextAlign.center,
                 ),
               ),
             ),
+            // العربون (المدفوع)
             Expanded(
               flex: 2,
-              child: Text(
-                '${booking.totalAmount.toStringAsFixed(0)} ج.م',
-                style: const TextStyle(
+              child: Center(
+                child: Text(
+                  AppFormatters.formatCurrency(
+                      booking.totalAmount - booking.remainingAmount),
+                  style: const TextStyle(
                     fontFamily: 'Cairo',
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700),
-              ),
-            ),
-            Expanded(
-              flex: 2,
-              child: Text(
-                '${booking.remainingAmount.toStringAsFixed(0)} ج.م',
-                style: TextStyle(
-                  fontFamily: 'Cairo',
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
-                  color: booking.remainingAmount > 0
-                      ? AppColors.danger
-                      : AppColors.success,
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.success,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
               ),
             ),
+            // المتبقي
             Expanded(
               flex: 2,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: statusColor.withOpacity(0.1),
-                  borderRadius: BorderRadius.circular(20),
+              child: Center(
+                child: Text(
+                  AppFormatters.formatCurrency(booking.remainingAmount),
+                  style: TextStyle(
+                    fontFamily: 'Cairo',
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                    color: booking.remainingAmount > 0
+                        ? AppColors.danger
+                        : AppColors.success,
+                  ),
+                  textAlign: TextAlign.center,
                 ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Container(
-                      width: 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                          color: statusColor,
-                          shape: BoxShape.circle),
-                    ),
-                    const SizedBox(width: 6),
-                    Text(
-                      AppConstants.getStatusLabel(booking.status),
-                      style: TextStyle(
-                        fontFamily: 'Cairo',
-                        fontSize: 12,
-                        color: statusColor,
-                        fontWeight: FontWeight.w600,
+              ),
+            ),
+            // الحالة
+            Expanded(
+              flex: 2,
+              child: Center(
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: statusColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(20),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: BoxDecoration(
+                            color: statusColor, shape: BoxShape.circle),
                       ),
-                    ),
-                  ],
+                      const SizedBox(width: 5),
+                      Text(
+                        AppConstants.getStatusLabel(booking.status),
+                        style: TextStyle(
+                          fontFamily: 'Cairo',
+                          fontSize: 12,
+                          color: statusColor,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
+            // سهم
             SizedBox(
-              width: 60,
-              child: IconButton(
-                onPressed: onTap,
-                icon: const Icon(Icons.arrow_forward_ios_rounded,
-                    size: 14, color: AppColors.textSecondary),
-              ),
+              width: 44,
+              child: Icon(Icons.arrow_forward_ios_rounded,
+                  size: 13, color: AppColors.textSecondary),
             ),
           ],
         ),
@@ -540,7 +598,7 @@ class _SortableTableHeader extends StatelessWidget {
           ),
           Text(
             arrow,
-            style: const TextStyle(
+            style: TextStyle(
               fontFamily: 'Cairo',
               fontSize: 13,
               fontWeight: FontWeight.bold,

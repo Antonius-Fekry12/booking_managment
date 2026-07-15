@@ -3,6 +3,9 @@ import 'package:equatable/equatable.dart';
 import '../../../database/app_database.dart';
 import '../../../core/di/service_locator.dart';
 import '../../../core/utils/formatters.dart';
+import '../../notifications/bloc/notifications_bloc.dart';
+import '../../../core/services/windows_notification_service.dart';
+import '../../dashboard/bloc/dashboard_bloc.dart';
 
 // --- Events ---
 abstract class BookingsEvent extends Equatable {
@@ -129,17 +132,26 @@ class BookingsState extends Equatable {
 
   // Reactive getters
   List<Booking> get filteredBookings {
-    final query = searchQuery.toLowerCase();
+    final query = searchQuery.toLowerCase().trim();
+    final today = DateTime.now();
+    final todayDate = DateTime(today.year, today.month, today.day);
+
     return bookings.where((b) {
-      // 1. Status / cancellation filter
+      // ── Always hide cancelled bookings from the main list ─────────────────
+      // Cancelled bookings only appear in the customer history screen.
+      if (b.isCancelled || b.status == 'cancelled') return false;
+
+      // ── Auto-archive rule ─────────────────────────────────────────────────
+      // Hide bookings that are BOTH past their date AND fully paid,
+      // UNLESS the user is actively searching (any query reveals them if matched).
+      final bookingDay = DateTime(b.bookingDate.year, b.bookingDate.month, b.bookingDate.day);
+      final isPastAndFullyPaid = bookingDay.isBefore(todayDate) &&
+          b.remainingAmount <= 0;
+      if (isPastAndFullyPaid && query.isEmpty) return false;
+
+      // 1. Status filter (cancelled already excluded above)
       if (filterStatus != null) {
-        if (filterStatus == 'cancelled') {
-          // show only cancelled (either status column OR isCancelled flag)
-          if (b.status != 'cancelled' && !b.isCancelled) return false;
-        } else {
-          // for other statuses, exclude cancelled bookings
-          if (b.status != filterStatus || b.isCancelled) return false;
-        }
+        if (b.status != filterStatus) return false;
       }
 
       // 2. Search Query Filter
@@ -151,13 +163,24 @@ class BookingsState extends Equatable {
       final eventLabel = AppConstants.getEventLabel(b.eventType).toLowerCase();
       final venue = b.venue?.toLowerCase() ?? '';
       final number = b.bookingNumber.toLowerCase();
+      final createdBy = b.createdBy?.toLowerCase() ?? '';
+      // Date search: formatted as d/m/yyyy or dd/mm/yyyy
+      final d = b.bookingDate;
+      final dateShort = '${d.day}/${d.month}/${d.year}';
+      final dateZeroPad =
+          '${d.day.toString().padLeft(2, '0')}/${d.month.toString().padLeft(2, '0')}/${d.year}';
+      final dateMonthYear = '${d.month}/${d.year}';
 
       return name.contains(query) ||
           phone.contains(query) ||
           eventType.contains(query) ||
           eventLabel.contains(query) ||
           venue.contains(query) ||
-          number.contains(query);
+          number.contains(query) ||
+          createdBy.contains(query) ||
+          dateShort.contains(query) ||
+          dateZeroPad.contains(query) ||
+          dateMonthYear.contains(query);
     }).toList();
   }
 
@@ -170,6 +193,11 @@ class BookingsState extends Equatable {
           final nameA = customers[a.customerId]?.name ?? '';
           final nameB = customers[b.customerId]?.name ?? '';
           cmp = nameA.compareTo(nameB);
+          break;
+        case 'createdBy':
+          final byA = a.createdBy ?? '';
+          final byB = b.createdBy ?? '';
+          cmp = byA.compareTo(byB);
           break;
         case 'date':
         case 'time':
@@ -185,6 +213,14 @@ class BookingsState extends Equatable {
           break;
         case 'price':
           cmp = a.totalAmount.compareTo(b.totalAmount);
+          break;
+        case 'remaining':
+          cmp = a.remainingAmount.compareTo(b.remainingAmount);
+          break;
+        case 'deposit':
+          final depA = a.totalAmount - a.remainingAmount;
+          final depB = b.totalAmount - b.remainingAmount;
+          cmp = depA.compareTo(depB);
           break;
         default:
           cmp = a.bookingDate.compareTo(b.bookingDate);
@@ -312,8 +348,24 @@ class BookingsBloc extends Bloc<BookingsEvent, BookingsState> {
     Emitter<BookingsState> emit,
   ) async {
     try {
-      await _db.insertBooking(event.booking);
-      add(LoadAllBookings()); // reload after create
+      final bookingId = await _db.insertBooking(event.booking);
+      final bookingNumber = event.booking.bookingNumber.value;
+      // In-app notification
+      sl<NotificationsBloc>().add(AddNotification(
+        title: 'حجز جديد',
+        message: 'تم إضافة حجز جديد برقم $bookingNumber',
+        type: 'new_booking',
+        bookingId: bookingId,
+      ));
+      // Windows desktop toast
+      sl<WindowsNotificationService>().sendBookingCreated(
+        bookingNumber: bookingNumber,
+        bookingId: bookingId,
+      );
+      if (sl.isRegistered<DashboardBloc>()) {
+        sl<DashboardBloc>().add(LoadDashboardData());
+      }
+      add(LoadAllBookings());
     } catch (e) {
       emit(state.copyWith(
         status: BookingsStatus.failure,
@@ -327,10 +379,12 @@ class BookingsBloc extends Bloc<BookingsEvent, BookingsState> {
     Emitter<BookingsState> emit,
   ) async {
     try {
-      await _db.updateBooking(event.booking);
-      // Replace services
-      final bookingId = event.booking.id.value;
-      await _db.replaceServicesForBooking(bookingId, event.services);
+      // Single atomic transaction: replaces services, recalculates totals
+      // from catalog prices, admin fees, discount, and real paid amount.
+      await _db.updateBookingTransaction(event.booking, event.services);
+      if (sl.isRegistered<DashboardBloc>()) {
+        sl<DashboardBloc>().add(LoadDashboardData());
+      }
       add(LoadAllBookings());
     } catch (e) {
       emit(state.copyWith(
@@ -346,6 +400,21 @@ class BookingsBloc extends Bloc<BookingsEvent, BookingsState> {
   ) async {
     try {
       await _db.cancelBooking(event.id, event.reason);
+      // In-app notification
+      sl<NotificationsBloc>().add(AddNotification(
+        title: 'تم إلغاء حجز',
+        message: 'تم إلغاء الحجز بسبب: ${event.reason}',
+        type: 'booking_cancelled',
+        bookingId: event.id,
+      ));
+      // Windows desktop toast
+      sl<WindowsNotificationService>().sendBookingCancelled(
+        bookingId: event.id,
+        reason: event.reason,
+      );
+      if (sl.isRegistered<DashboardBloc>()) {
+        sl<DashboardBloc>().add(LoadDashboardData());
+      }
       add(LoadAllBookings());
     } catch (e) {
       emit(state.copyWith(
@@ -361,6 +430,9 @@ class BookingsBloc extends Bloc<BookingsEvent, BookingsState> {
   ) async {
     try {
       await _db.softDeleteBooking(event.id);
+      if (sl.isRegistered<DashboardBloc>()) {
+        sl<DashboardBloc>().add(LoadDashboardData());
+      }
       add(LoadAllBookings()); // reload after delete
     } catch (e) {
       emit(state.copyWith(

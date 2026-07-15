@@ -1,5 +1,5 @@
-name: booking_managment
-description: "Studio Management System - Photography Booking App"
+name: tomas_gallery
+description: "Tomas Gallery - Photography Booking & Studio Management App"
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -22,6 +22,7 @@ dependencies:
   # Database
   drift: ^2.21.0
   sqlite3_flutter_libs: ^0.5.24
+  sqlite3: ^2.4.3
   path_provider: ^2.1.4
   path: ^1.9.0
 
@@ -38,15 +39,21 @@ dependencies:
   uuid: ^4.5.1
   shared_preferences: ^2.3.3
   cupertino_icons: ^1.0.8
+  flutter_svg: ^2.3.0
+  local_notifier: ^0.1.6
+  file_picker: ^11.0.2
+  excel: ^4.0.6
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 
   # Code generation
   build_runner: ^2.4.13
   drift_dev: ^2.21.0
+  msix: ^3.16.2
 
 flutter:
   uses-material-design: true
@@ -55,9 +62,38 @@ flutter:
     - family: Cairo
       fonts:
         - asset: assets/fonts/Cairo-Regular.ttf
+          # Use regular font
         - asset: assets/fonts/Cairo-Bold.ttf
           weight: 700
 
   assets:
     - assets/images/
     - assets/fonts/
+
+msix_config:
+  display_name: Tomas Gallery
+  publisher_display_name: Tomas Gallery
+  publisher: CN=TomasGallery
+  identity_name: com.tomasgallery.app
+  msix_version: 1.0.0.0
+  logo_path: assets/images/logo_black.ico
+  capabilities: internetClient,runFullTrust
+  dont_install_cert: true
+  install_certificate: false
+  sign_msix: false
+
+flutter_launcher_icons:
+  android: "launcher_icon"
+  ios: false
+  image_path: "assets/images/image.png"
+  min_sdk_android: 21
+  web:
+    generate: true
+    image_path: "assets/images/image.png"
+    background_color: "#hexcode"
+    theme_color: "#hexcode"
+  windows:
+    generate: true
+    image_path: "assets/images/image.png"
+    icon_size: 48 # min:48, max:256, default: 48
+

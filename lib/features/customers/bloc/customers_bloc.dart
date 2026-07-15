@@ -19,6 +19,20 @@ class AddCustomerEvent extends CustomersEvent {
   List<Object> get props => [customer];
 }
 
+class UpdateCustomerEvent extends CustomersEvent {
+  final CustomersTableCompanion customer;
+  const UpdateCustomerEvent(this.customer);
+  @override
+  List<Object> get props => [customer];
+}
+
+class DeleteCustomerEvent extends CustomersEvent {
+  final int id;
+  const DeleteCustomerEvent(this.id);
+  @override
+  List<Object> get props => [id];
+}
+
 class SearchCustomersEvent extends CustomersEvent {
   final String query;
   const SearchCustomersEvent(this.query);
@@ -67,6 +81,8 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
   CustomersBloc() : super(const CustomersState()) {
     on<LoadCustomers>(_onLoadCustomers);
     on<AddCustomerEvent>(_onAddCustomer);
+    on<UpdateCustomerEvent>(_onUpdateCustomer);
+    on<DeleteCustomerEvent>(_onDeleteCustomer);
     on<SearchCustomersEvent>(_onSearchCustomers);
   }
 
@@ -95,6 +111,36 @@ class CustomersBloc extends Bloc<CustomersEvent, CustomersState> {
   ) async {
     try {
       await _db.insertCustomer(event.customer);
+      add(LoadCustomers());
+    } catch (e) {
+      emit(state.copyWith(
+        status: CustomersStatus.failure,
+        errorMessage: e.toString(),
+      ));
+    }
+  }
+
+  Future<void> _onUpdateCustomer(
+    UpdateCustomerEvent event,
+    Emitter<CustomersState> emit,
+  ) async {
+    try {
+      await _db.updateCustomer(event.customer);
+      add(LoadCustomers());
+    } catch (e) {
+      emit(state.copyWith(
+        status: CustomersStatus.failure,
+        errorMessage: e.toString(),
+      ));
+    }
+  }
+
+  Future<void> _onDeleteCustomer(
+    DeleteCustomerEvent event,
+    Emitter<CustomersState> emit,
+  ) async {
+    try {
+      await _db.deleteCustomer(event.id);
       add(LoadCustomers());
     } catch (e) {
       emit(state.copyWith(

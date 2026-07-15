@@ -2,6 +2,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../../database/app_database.dart';
 import '../../../core/di/service_locator.dart';
+import '../../notifications/bloc/notifications_bloc.dart';
+import '../../dashboard/bloc/dashboard_bloc.dart';
 
 // --- Events ---
 abstract class BookingDetailEvent extends Equatable {
@@ -42,6 +44,7 @@ class BookingDetailState extends Equatable {
   final Customer? customer;
   final List<BookingService> services;
   final List<Payment> payments;
+  final double servicesTotal;
   final String? errorMessage;
   final bool paymentAdded; // transient flag for snackbar
 
@@ -51,6 +54,7 @@ class BookingDetailState extends Equatable {
     this.customer,
     this.services = const [],
     this.payments = const [],
+    this.servicesTotal = 0.0,
     this.errorMessage,
     this.paymentAdded = false,
   });
@@ -61,6 +65,7 @@ class BookingDetailState extends Equatable {
     Customer? customer,
     List<BookingService>? services,
     List<Payment>? payments,
+    double? servicesTotal,
     String? errorMessage,
     bool? paymentAdded,
   }) {
@@ -70,6 +75,7 @@ class BookingDetailState extends Equatable {
       customer: customer ?? this.customer,
       services: services ?? this.services,
       payments: payments ?? this.payments,
+      servicesTotal: servicesTotal ?? this.servicesTotal,
       errorMessage: errorMessage ?? this.errorMessage,
       paymentAdded: paymentAdded ?? false,
     );
@@ -77,7 +83,7 @@ class BookingDetailState extends Equatable {
 
   @override
   List<Object?> get props =>
-      [status, booking, customer, services, payments, errorMessage, paymentAdded];
+      [status, booking, customer, services, payments, servicesTotal, errorMessage, paymentAdded];
 }
 
 // --- BLoC ---
@@ -117,12 +123,21 @@ class BookingDetailBloc
       final services = await _db.getServicesForBooking(bookingId);
       final payments = await _db.getPaymentsForBooking(bookingId);
 
+      // Sum all selected services directly from catalog prices
+      final catalog = await _db.getAllServicesCatalogIncludeInactive();
+      final servicePrices = {for (var item in catalog) item.name: item.price};
+      double servicesTotal = 0.0;
+      for (final s in services) {
+        servicesTotal += servicePrices[s.serviceName] ?? 0.0;
+      }
+
       emit(state.copyWith(
         status: BookingDetailStatus.success,
         booking: booking,
         customer: customer,
         services: services,
         payments: payments,
+        servicesTotal: servicesTotal,
       ));
     } catch (e) {
       emit(state.copyWith(
@@ -138,17 +153,39 @@ class BookingDetailBloc
   ) async {
     try {
       final booking = state.booking;
+      final customer = state.customer;
       if (booking == null) return;
 
       // Insert payment
       await _db.addPayment(event.payment);
 
-      // Recalculate booking amounts
+      // Always reload the booking from DB to get the latest totalAmount
+      // (avoids using a stale value from state after a booking edit changed services/totals)
+      final freshBooking = await _db.getBookingById(booking.id);
+      final currentTotal = freshBooking?.totalAmount ?? booking.totalAmount;
+
+      // Recalculate paid and remaining using real payments (source of truth)
       final allPayments = await _db.getPaymentsForBooking(booking.id);
       final totalPaid = allPayments.fold<double>(0, (sum, p) => sum + p.amount);
-      final newRemaining = (booking.totalAmount - totalPaid).clamp(0.0, double.infinity);
+      final newRemaining = (currentTotal - totalPaid).clamp(0.0, double.infinity);
 
       await _db.updateBookingAmounts(booking.id, totalPaid, newRemaining);
+
+      // Refresh the dashboard so pending-payments card updates immediately
+      if (sl.isRegistered<DashboardBloc>()) {
+        sl<DashboardBloc>().add(LoadDashboardData());
+      }
+
+      // Add notification
+      if (customer != null) {
+        final paymentAmount = event.payment.amount.value;
+        sl<NotificationsBloc>().add(AddNotification(
+          title: 'دفع جديد',
+          message: 'تم إضافة دفعة بقيمة $paymentAmount ج.م لحجز العميل ${customer.name}',
+          type: 'payment_added',
+          bookingId: booking.id,
+        ));
+      }
 
       // Reload full detail
       await _loadData(booking.id, emit);
