@@ -4,9 +4,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../app/theme/app_colors.dart';
 import '../../../core/di/service_locator.dart';
+import '../../../core/localization/app_localizations.dart';
 import '../../../core/utils/formatters.dart';
 import '../../../database/app_database.dart';
-import '../../../app/router/app_router.dart';
 import '../bloc/calendar_bloc.dart';
 
 class CalendarScreen extends StatefulWidget {
@@ -75,18 +75,20 @@ class _CalendarScreenState extends State<CalendarScreen> {
       context: context,
       builder: (ctx) {
         return Directionality(
-          textDirection: TextDirection.rtl,
+          textDirection: context.isArabic ? TextDirection.rtl : TextDirection.ltr,
           child: AlertDialog(
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(16),
             ),
             title: Row(
               children: [
-                const Icon(Icons.event_note_rounded, color: AppColors.primary),
-                const SizedBox(width: 8),
+                Icon(Icons.event_note_rounded, color: AppColors.primary),
+                SizedBox(width: 8),
                 Text(
-                  'حجوزات يوم ${AppFormatters.formatDateShort(date)}',
-                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16),
+                  context.isArabic
+                      ? 'حجوزات يوم ${AppFormatters.formatDateShort(date)}'
+                      : 'Bookings on ${AppFormatters.formatDateShort(date)}',
+                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ],
             ),
@@ -105,13 +107,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text(
-                          'إجمالي عدد الحجوزات:',
+                        Text(
+                          context.isArabic ? 'إجمالي عدد الحجوزات:' : 'Total Bookings:',
                           style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600, fontSize: 14),
                         ),
                         Text(
                           '${bookings.length}',
-                          style: const TextStyle(
+                          style: TextStyle(
                             fontFamily: 'Cairo',
                             fontWeight: FontWeight.bold,
                             fontSize: 16,
@@ -121,18 +123,18 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(height: 16),
-                  const Text(
-                    'تفاصيل الجلسات:',
+                  SizedBox(height: 16),
+                  Text(
+                    context.isArabic ? 'تفاصيل الجلسات:' : 'Session Details:',
                     style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold, fontSize: 14),
                   ),
-                  const SizedBox(height: 8),
+                  SizedBox(height: 8),
                   ConstrainedBox(
                     constraints: const BoxConstraints(maxHeight: 250),
                     child: ListView.separated(
                       shrinkWrap: true,
                       itemCount: bookings.length,
-                      separatorBuilder: (_, __) => const Divider(height: 16),
+                      separatorBuilder: (_, __) => Divider(height: 16),
                       itemBuilder: (context, index) {
                         final booking = bookings[index];
                         final customer = customersList.firstWhere(
@@ -144,33 +146,33 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           children: [
                             Row(
                               children: [
-                                const Icon(Icons.person_rounded, size: 16, color: AppColors.textSecondary),
-                                const SizedBox(width: 8),
+                                Icon(Icons.person_rounded, size: 16, color: AppColors.textSecondary),
+                                SizedBox(width: 8),
                                 Text(
                                   customer.name,
-                                  style: const TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600, fontSize: 13),
+                                  style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.w600, fontSize: 13),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(Icons.access_time_rounded, size: 16, color: AppColors.textSecondary),
-                                const SizedBox(width: 8),
+                                Icon(Icons.access_time_rounded, size: 16, color: AppColors.textSecondary),
+                                SizedBox(width: 8),
                                 Text(
-                                  'الوقت: ${booking.timeStart ?? '--'}',
-                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
+                                  (context.isArabic ? 'الوقت: ' : 'Time: ') + (booking.timeStart ?? '--'),
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4),
                             Row(
                               children: [
-                                const Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.textSecondary),
-                                const SizedBox(width: 8),
+                                Icon(Icons.photo_camera_rounded, size: 16, color: AppColors.textSecondary),
+                                SizedBox(width: 8),
                                 Text(
-                                  'نوع الجلسة: ${AppConstants.getEventLabel(booking.eventType)}',
-                                  style: const TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
+                                  (context.isArabic ? 'نوع الجلسة: ' : 'Session Type: ') + AppConstants.getEventLabel(booking.eventType),
+                                  style: TextStyle(fontFamily: 'Cairo', fontSize: 12, color: AppColors.textSecondary),
                                 ),
                               ],
                             ),
@@ -185,8 +187,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
             actions: [
               TextButton(
                 onPressed: () => Navigator.pop(ctx),
-                child: const Text(
-                  'إغلاق',
+                child: Text(
+                  context.isArabic ? 'إغلاق' : 'Close',
                   style: TextStyle(fontFamily: 'Cairo', fontWeight: FontWeight.bold),
                 ),
               ),
@@ -202,35 +204,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
       'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
       'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر',
     ];
+    const englishMonths = [
+      'January', 'February', 'March', 'April', 'May', 'June',
+      'July', 'August', 'September', 'October', 'November', 'December',
+    ];
+    final months = context.isArabic ? arabicMonths : englishMonths;
 
     return Container(
       padding: const EdgeInsets.all(24),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         children: [
           Text(
-            'نظام إدارة الحجوزات',
+            context.tr('calendar_title'),
             style: Theme.of(context).textTheme.headlineSmall,
           ),
           // Search
 
           const Spacer(),
 
-          const SizedBox(width: 24),
+          SizedBox(width: 24),
           // Month navigation
           Row(
             children: [
               IconButton(
                 onPressed: () => context.read<CalendarBloc>().add(
                     ChangeMonthEvent(DateTime(month.year, month.month - 1))),
-                icon: const Icon(Icons.chevron_left_rounded),
+                icon: Icon(Icons.chevron_left_rounded),
               ),
               Text(
-                '${arabicMonths[month.month - 1]} ${month.year}',
-                style: const TextStyle(
+                '${months[month.month - 1]} ${month.year}',
+                style: TextStyle(
                   fontFamily: 'Cairo',
                   fontWeight: FontWeight.w600,
                   fontSize: 15,
@@ -239,7 +246,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
               IconButton(
                 onPressed: () => context.read<CalendarBloc>().add(
                     ChangeMonthEvent(DateTime(month.year, month.month + 1))),
-                icon: const Icon(Icons.chevron_right_rounded),
+                icon: Icon(Icons.chevron_right_rounded),
               ),
             ],
           ),
@@ -266,7 +273,9 @@ class _CalendarScreenState extends State<CalendarScreen> {
       byDay.putIfAbsent(day, () => []).add(b);
     }
 
-    const headers = ['الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت', 'الأحد'];
+    final headers = context.isArabic
+        ? const ['الأحد', 'الاثنين', 'الثلاثاء', 'الأربعاء', 'الخميس', 'الجمعة', 'السبت']
+        : const ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
     return Padding(
       padding: const EdgeInsets.all(24),
@@ -282,7 +291,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
             Container(
               padding: const EdgeInsets.symmetric(
                   horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 border: Border(
                     bottom: BorderSide(color: AppColors.border)),
               ),
@@ -292,7 +301,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                           child: Center(
                             child: Text(
                               h,
-                              style: const TextStyle(
+                              style: TextStyle(
                                 fontFamily: 'Cairo',
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
@@ -359,9 +368,12 @@ class _CalendarScreenState extends State<CalendarScreen> {
 
     return Container(
       width: 240,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
-        border: Border(left: BorderSide(color: AppColors.border)),
+        border: Border(
+          left: context.isArabic ? BorderSide(color: AppColors.border) : BorderSide.none,
+          right: context.isArabic ? BorderSide.none : BorderSide(color: AppColors.border),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -371,29 +383,29 @@ class _CalendarScreenState extends State<CalendarScreen> {
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
             child: Row(
               children: [
-                Text('تفاصيل الحجز',
+                Text(context.isArabic ? 'تفاصيل الحجز' : 'Booking Details',
                     style: Theme.of(context).textTheme.titleMedium),
                 const Spacer(),
                 IconButton(
                   onPressed: () =>
                       setState(() => _selectedDay = null),
-                  icon: const Icon(Icons.close_rounded, size: 18),
+                  icon: Icon(Icons.close_rounded, size: 18),
                   padding: EdgeInsets.zero,
                 ),
               ],
             ),
           ),
-          const Divider(),
+          Divider(),
           if (_dayBookings.isEmpty) ...[
-            const Padding(
+            Padding(
               padding: EdgeInsets.all(16),
               child: Column(
                 children: [
-                  _SidePanelField(label: 'العميل', value: '--'),
+                  _SidePanelField(label: context.isArabic ? 'العميل' : 'Customer', value: '--'),
                   SizedBox(height: 12),
-                  _SidePanelField(label: 'الوقت', value: '--'),
+                  _SidePanelField(label: context.isArabic ? 'الوقت' : 'Time', value: '--'),
                   SizedBox(height: 12),
-                  _SidePanelField(label: 'المناسبة', value: '--'),
+                  _SidePanelField(label: context.isArabic ? 'المناسبة' : 'Event', value: '--'),
                 ],
               ),
             ),
@@ -402,17 +414,17 @@ class _CalendarScreenState extends State<CalendarScreen> {
               child: Container(
                 padding: const EdgeInsets.all(10),
                 decoration: BoxDecoration(
-                  color: AppColors.successLight,
+                  color: AppColors.isDarkMode ? const Color(0xFF0F3F2F) : AppColors.successLight,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Row(
+                child: Row(
                   children: [
-                    Icon(Icons.check_circle_rounded,
+                    const Icon(Icons.check_circle_rounded,
                         color: AppColors.success, size: 16),
-                    SizedBox(width: 8),
+                    const SizedBox(width: 8),
                     Text(
-                      'هذا اليوم متاح للحجز',
-                      style: TextStyle(
+                      context.tr('legend_available'),
+                      style: const TextStyle(
                           fontFamily: 'Cairo',
                           fontSize: 12,
                           color: AppColors.success,
@@ -428,7 +440,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 padding: const EdgeInsets.all(12),
                 itemCount: _dayBookings.length,
                 separatorBuilder: (_, __) =>
-                    const SizedBox(height: 8),
+                    SizedBox(height: 8),
                 itemBuilder: (ctx, i) {
                   final booking = _dayBookings[i];
                   return FutureBuilder<Customer?>(
@@ -438,10 +450,22 @@ class _CalendarScreenState extends State<CalendarScreen> {
                       return _SidePanelBookingCard(
                         booking: booking,
                         customer: customer,
-                        onTap: () => context.push(
-                            '/bookings/${booking.id}'),
-                        onEdit: () => context.push(
-                            '/bookings/${booking.id}'),
+                        onTap: () async {
+                          final calendarBloc = context.read<CalendarBloc>();
+                          final currentMonth = calendarBloc.state.currentMonth;
+                          await context.push('/bookings/${booking.id}');
+                          if (mounted) {
+                            calendarBloc.add(LoadMonthBookings(currentMonth));
+                          }
+                        },
+                        onEdit: () async {
+                          final calendarBloc = context.read<CalendarBloc>();
+                          final currentMonth = calendarBloc.state.currentMonth;
+                          await context.push('/bookings/${booking.id}');
+                          if (mounted) {
+                            calendarBloc.add(LoadMonthBookings(currentMonth));
+                          }
+                        },
                         onCancel: () async {
                           context.read<CalendarBloc>().add(DeleteCalendarBookingEvent(booking.id));
                           setState(() {
@@ -457,32 +481,7 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 },
               ),
             ),
-          if (_dayBookings.isNotEmpty) ...[
-            Padding(
-              padding: const EdgeInsets.all(12),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton(
-                  onPressed: () => context
-                      .push(AppRoutes.createBooking),
-                  child: const Text('تعديل الحجز'),
-                ),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 12),
-              child: SizedBox(
-                width: double.infinity,
-                child: TextButton(
-                  onPressed: () {},
-                  child: const Text(
-                    'إلغاء الحجز',
-                    style: TextStyle(color: AppColors.danger),
-                  ),
-                ),
-              ),
-            ),
-          ],
+          
           const Spacer(),
           // Camera image placeholder
           Container(
@@ -508,20 +507,40 @@ class _CalendarScreenState extends State<CalendarScreen> {
   }
 
   Widget _buildLegend() {
+    final isDark = AppColors.isDarkMode;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         color: AppColors.surface,
         border: Border(top: BorderSide(color: AppColors.border)),
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.end,
-        children: const [
-          _LegendItem(color: AppColors.primary, label: 'اليوم المحدد'),
-          SizedBox(width: 16),
-          _LegendItem(color: Color(0xFFFEF08A), label: 'يوجد حجز'),
-          SizedBox(width: 16),
-          _LegendItem(color: Color(0xFFF1F5F9), label: 'لا يوجد حجز'),
+        children: [
+          _LegendItem(
+            color: AppColors.primary,
+            label: context.isArabic ? 'اليوم المحدد' : 'Selected Day',
+          ),
+          const SizedBox(width: 16),
+          _LegendItem(
+            color: isDark ? const Color(0xFF0F3F2F) : AppColors.successLight,
+            label: context.tr('legend_confirmed'),
+          ),
+          const SizedBox(width: 16),
+          _LegendItem(
+            color: isDark ? const Color(0xFF3F2F0F) : AppColors.warningLight,
+            label: context.tr('legend_pending'),
+          ),
+          const SizedBox(width: 16),
+          _LegendItem(
+            color: isDark ? const Color(0xFF3F1F1F) : AppColors.dangerLight,
+            label: context.tr('legend_cancelled'),
+          ),
+          const SizedBox(width: 16),
+          _LegendItem(
+            color: isDark ? AppColors.surfaceVariant : const Color(0xFFF1F5F9),
+            label: context.tr('legend_available'),
+          ),
         ],
       ),
     );
@@ -546,13 +565,28 @@ class _CalendarDayCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDarkMode;
     Color bgColor;
+    Color textColor;
+
     if (isSelected) {
-      bgColor = AppColors.primaryLighter;
+      bgColor = isDark ? const Color(0xFF1E3A5F) : AppColors.primaryLighter;
+      textColor = isDark ? const Color(0xFF93C5FD) : AppColors.primary;
     } else if (bookings.isNotEmpty) {
-      bgColor = const Color(0xFFFEF08A); // Yellow
+      final active = bookings.where((b) => b.status != 'cancelled' && !b.isCancelled);
+      if (active.isEmpty) {
+        bgColor = isDark ? const Color(0xFF451A1A) : AppColors.dangerLight;
+        textColor = isDark ? const Color(0xFFFCA5A5) : AppColors.danger;
+      } else if (active.any((b) => b.status == 'confirmed')) {
+        bgColor = isDark ? const Color(0xFF064E3B) : AppColors.successLight;
+        textColor = isDark ? const Color(0xFF6EE7B7) : AppColors.success;
+      } else {
+        bgColor = isDark ? const Color(0xFF78350F) : AppColors.warningLight;
+        textColor = isDark ? const Color(0xFFFCD34D) : AppColors.warning;
+      }
     } else {
-      bgColor = const Color(0xFFF1F5F9); // Grey
+      bgColor = isDark ? AppColors.surface : const Color(0xFFF1F5F9);
+      textColor = AppColors.textPrimary;
     }
 
     return GestureDetector(
@@ -563,9 +597,9 @@ class _CalendarDayCell extends StatelessWidget {
           color: bgColor,
           borderRadius: BorderRadius.circular(8),
           border: isSelected
-              ? Border.all(color: AppColors.primary, width: 1.5)
+              ? Border.all(color: isDark ? const Color(0xFF3B82F6) : AppColors.primary, width: 1.5)
               : isToday
-                  ? Border.all(color: AppColors.primary, width: 1)
+                  ? Border.all(color: isDark ? Colors.white70 : AppColors.primary, width: 1)
                   : null,
         ),
         padding: const EdgeInsets.all(6),
@@ -580,8 +614,8 @@ class _CalendarDayCell extends StatelessWidget {
                 fontWeight:
                     isToday ? FontWeight.w700 : FontWeight.w400,
                 color: isToday
-                    ? AppColors.primary
-                    : AppColors.textPrimary,
+                    ? (isDark ? Colors.white : AppColors.primary)
+                    : textColor,
               ),
             ),
             if (bookings.isNotEmpty && bookings.first.customerId > 0)
@@ -591,17 +625,17 @@ class _CalendarDayCell extends StatelessWidget {
                   padding: const EdgeInsets.symmetric(
                       horizontal: 4, vertical: 1),
                   decoration: BoxDecoration(
-                    color: Colors.white.withOpacity(0.6),
+                    color: isDark ? Colors.black26 : Colors.white.withValues(alpha: 0.6),
                     borderRadius: BorderRadius.circular(4),
                   ),
                   child: Text(
                     bookings.length == 1
-                        ? 'حجز واحد'
-                        : '${bookings.length} حجوزات',
-                    style: const TextStyle(
+                        ? (context.isArabic ? 'حجز واحد' : '1 Booking')
+                        : '${bookings.length} ${context.isArabic ? "حجوزات" : "Bookings"}',
+                    style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 10,
-                      color: AppColors.textPrimary,
+                      color: textColor,
                     ),
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -628,11 +662,11 @@ class _SidePanelField extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 11,
                 color: AppColors.textTertiary)),
-        const SizedBox(height: 4),
+        SizedBox(height: 4),
         Container(
           width: double.infinity,
           padding: const EdgeInsets.all(10),
@@ -643,7 +677,7 @@ class _SidePanelField extends StatelessWidget {
           child: Row(
             children: [
               Text(value,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 13,
                       color: AppColors.textSecondary)),
@@ -698,7 +732,7 @@ class _SidePanelBookingCard extends StatelessWidget {
                   decoration: BoxDecoration(
                       color: statusColor, shape: BoxShape.circle),
                 ),
-                const SizedBox(width: 6),
+                SizedBox(width: 6),
                 Expanded(
                   child: Text(
                     AppConstants.getStatusLabel(booking.status),
@@ -712,23 +746,23 @@ class _SidePanelBookingCard extends StatelessWidget {
                 ),
                 Text(
                   booking.bookingNumber,
-                  style: const TextStyle(
+                  style: TextStyle(
                       fontFamily: 'Cairo',
                       fontSize: 11,
                       color: AppColors.textTertiary),
                 ),
               ],
             ),
-            const SizedBox(height: 6),
+            SizedBox(height: 6),
             Text(name,
-                style: const TextStyle(
+                style: TextStyle(
                     fontFamily: 'Cairo',
                     fontSize: 13,
                     fontWeight: FontWeight.w600)),
-            const SizedBox(height: 2),
+            SizedBox(height: 2),
             Text(
               AppConstants.getEventLabel(booking.eventType),
-              style: const TextStyle(
+              style: TextStyle(
                   fontFamily: 'Cairo',
                   fontSize: 12,
                   color: AppColors.textSecondary),
@@ -758,9 +792,9 @@ class _LegendItem extends StatelessWidget {
             shape: BoxShape.circle,
           ),
         ),
-        const SizedBox(width: 6),
+        SizedBox(width: 6),
         Text(label,
-            style: const TextStyle(
+            style: TextStyle(
                 fontFamily: 'Cairo',
                 fontSize: 12,
                 color: AppColors.textSecondary)),

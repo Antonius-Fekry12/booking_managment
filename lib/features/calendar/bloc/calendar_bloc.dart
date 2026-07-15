@@ -85,7 +85,10 @@ class CalendarBloc extends Bloc<CalendarEvent, CalendarState> {
       final monthBookings = all
           .where((b) =>
               b.bookingDate.year == event.month.year &&
-              b.bookingDate.month == event.month.month)
+              b.bookingDate.month == event.month.month &&
+              // Exclude cancelled bookings — they only appear in customer history
+              !b.isCancelled &&
+              b.status != 'cancelled')
           .toList();
       emit(state.copyWith(
         status: CalendarStatus.success,

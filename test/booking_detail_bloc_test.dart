@@ -1,21 +1,36 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:drift/drift.dart';
-import 'package:booking_managment/core/di/service_locator.dart';
-import 'package:booking_managment/database/app_database.dart';
-import 'package:booking_managment/features/bookings/bloc/booking_detail_bloc.dart';
+import 'package:tomas_gallery/core/di/service_locator.dart';
+import 'package:tomas_gallery/database/app_database.dart';
+import 'package:tomas_gallery/features/bookings/bloc/booking_detail_bloc.dart';
+import 'package:tomas_gallery/features/notifications/bloc/notifications_bloc.dart';
 
 void main() {
   late AppDatabase db;
+  late NotificationsBloc notificationsBloc;
 
-  setUp(() {
+  setUp(() async {
     db = AppDatabase.memory();
     if (sl.isRegistered<AppDatabase>()) {
       sl.unregister<AppDatabase>();
     }
     sl.registerSingleton<AppDatabase>(db);
+
+    notificationsBloc = NotificationsBloc();
+    if (sl.isRegistered<NotificationsBloc>()) {
+      sl.unregister<NotificationsBloc>();
+    }
+    sl.registerSingleton<NotificationsBloc>(notificationsBloc);
+
+    // Clear seeded data to isolate the tests
+    await db.customStatement('DELETE FROM payments;');
+    await db.customStatement('DELETE FROM booking_services;');
+    await db.customStatement('DELETE FROM bookings;');
+    await db.customStatement('DELETE FROM customers;');
   });
 
   tearDown(() async {
+    await notificationsBloc.close();
     await db.close();
   });
 
